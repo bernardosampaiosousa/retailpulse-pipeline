@@ -24,17 +24,18 @@ python3 -m venv .venv
 .venv/bin/python -m retailpulse demo
 ```
 
-The demo writes three files to `output/demo/`:
+The demo writes four files to `output/demo/`:
 
 | File | What it's for |
 | --- | --- |
 | `retailpulse.sqlite` | Cleaned transactions you can query with SQL |
 | `rejected_rows.csv` | Row numbers and reasons for rejected records |
 | `monthly_kpis.csv` | Revenue, refunds, orders, units, and average order value |
+| `anomalies.csv` | Explainable flags for monthly metrics requiring review |
 
 Run the demo twice. On the second run, the same transactions are reported as unchanged rather than inserted again.
 
-The generated examples are also checked into [`examples/`](examples/), so you can inspect the output without installing Python.
+The original KPI and rejection examples are also checked into [`examples/`](examples/), so you can inspect the output without installing Python.
 
 ## Optional dashboard
 
@@ -45,7 +46,7 @@ python -m pip install -e '.[dashboard]'
 streamlit run dashboard.py
 ```
 
-It has country filters, sales totals, a monthly net-revenue chart, and the report table. The previous externally hosted dashboard isn't required to run this version.
+It has country filters, sales totals, a monthly net-revenue chart, review flags, and the report table. The paid-order group count sums distinct orders within each month and country; it is not a global distinct order count. The previous externally hosted dashboard isn't required to run this version.
 
 ## What the pipeline does
 
@@ -53,7 +54,7 @@ It has country filters, sales totals, a monthly net-revenue chart, and the repor
 2. Validates dates, IDs, country codes, quantities, statuses, and USD prices.
 3. Stores accepted transactions in SQLite, keyed by `transaction_id`.
 4. Saves rejected row numbers and explanations in a separate CSV.
-5. Uses Pandas to calculate monthly metrics by country.
+5. Aggregates transactions in SQLite and uses Pandas to format monthly metrics by country.
 
 `PAID` rows add to gross revenue; `REFUNDED` rows subtract from net revenue; `CANCELLED` rows don't affect revenue. Multiple paid lines on the same order count as one paid order for average order value.
 
@@ -86,6 +87,24 @@ python -m retailpulse report --db output/sales.sqlite --output output/monthly_kp
 
 I used Python's `Decimal` to parse prices and store them as integer cents. This avoids rounding errors while saving data. The ingestion uses a SQLite transaction, and an unexpected CSV format error rolls back the batch. The rejection report is written to a temporary file first, so a failed import doesn't overwrite the previous report.
 
+## Repeatable runs and review flags
+
+```bash
+python -m retailpulse run --input data/sample_sales.csv --output-dir output/run
+```
+
+This command imports the file, writes the monthly report and creates `anomalies.csv`. It prints a JSON summary of import outcomes and flag counts. Reports are replaced individually only after their CSVs have been completely written; the database and multiple output files are not one atomic transaction. Use a dedicated output directory per dataset and avoid concurrent runs against the same directory. Repeated imports update matching transaction IDs; absent transactions are not deleted.
+
+Flags are deliberately simple and reproducible:
+
+- Refunds at least 30% of gross paid sales.
+- Refunds recorded in a month with zero gross paid sales.
+- Gross sales declining at least 50% versus the immediately preceding month in the same country, when prior gross sales were at least $100.
+
+A missing month is not assumed to have zero sales. These are review signals, not fraud findings, ML forecasts, or statistically calibrated alerts. Thresholds are documented heuristic choices, not learned from the small sample.
+
+GitHub Actions regenerates reports from fictional data on pushes, pull requests, and a weekly schedule (Monday 06:00 UTC). The scheduled job publishes CSV artifacts, not changes to the repository or any external dataset. It becomes active when the workflow reaches the default branch; GitHub can delay or disable scheduled runs.
+
 ## Source and tests
 
 - [`retailpulse/models.py`](retailpulse/models.py) validates a transaction.
@@ -104,7 +123,7 @@ GitHub Actions runs the tests and regenerates the sample report.
 
 ## What isn't covered
 
-The pipeline processes an entire CSV in memory during reporting, so it isn't designed for huge datasets. It doesn't have scheduling, migrations, or anomaly detection. Those would make sense if I extended it beyond a local exercise.
+Reporting now aggregates in SQLite before loading monthly groups into Pandas. Import still tracks transaction IDs in memory, so this is not an unbounded streaming system. It has no versioned schema migrations or production orchestration, and the scheduled workflow uses only synthetic sample data.
 
 The sample dashboard uses committed output rather than live sales data. To refresh it, run the pipeline and update `examples/monthly_kpis.csv`.
 

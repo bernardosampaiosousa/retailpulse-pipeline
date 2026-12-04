@@ -2,6 +2,8 @@
 
 from pathlib import Path
 
+from retailpulse.anomalies import detect_anomalies
+
 import pandas as pd
 
 
@@ -39,11 +41,20 @@ def main() -> None:
     gross_col.metric("Gross sales", "$" + f"{gross:,.2f}")
     refunds_col.metric("Refunds", "$" + f"{refunds:,.2f}")
     net_col.metric("Net sales", "$" + f"{net:,.2f}")
-    orders_col.metric("Paid orders", f"{orders:,}")
+    orders_col.metric("Paid order groups", f"{orders:,}", help="Sum of distinct paid orders within each month and country; not a global distinct count.")
 
     st.subheader("Net revenue by month")
     by_month = filtered.groupby("month", as_index=True)["net_revenue_usd"].sum()
     st.bar_chart(by_month, y_label="USD", x_label="Month")
+
+    st.subheader("Review flags")
+    flags = detect_anomalies(report)
+    flags = flags.loc[flags["country"].isin(selected)]
+    if flags.empty:
+        st.info("No review flags under the configured rules.")
+    else:
+        st.dataframe(flags, hide_index=True, width="stretch")
+    st.caption("Rule-based signals, not fraud findings or statistical forecasts. Missing months are not treated as zero sales.")
 
     st.subheader("Monthly breakdown")
     st.dataframe(

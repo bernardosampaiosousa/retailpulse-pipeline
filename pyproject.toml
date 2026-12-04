@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "retailpulse-pipeline"
-version = "1.0.0"
+version = "1.1.0"
 description = "A reproducible Python ETL pipeline for retail sales analytics"
 readme = "README.md"
 requires-python = ">=3.11"
@@ -14,7 +14,7 @@ dependencies = ["pandas>=2.2,<4"]
 
 [project.optional-dependencies]
 dev = ["pytest>=8,<10"]
-dashboard = ["streamlit>=1.40,<2"]
+dashboard = ["streamlit>=1.49,<2"]
 
 [project.scripts]
 retailpulse = "retailpulse.cli:main"
