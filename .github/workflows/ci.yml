@@ -2,6 +2,11 @@ name: Python CI
 on:
   push:
   pull_request:
+  schedule:
+    - cron: '0 6 * * 1'
+  workflow_dispatch:
+permissions:
+  contents: read
 jobs:
   tests:
     runs-on: ubuntu-latest
@@ -11,6 +16,14 @@ jobs:
         with:
           python-version: '3.12'
           cache: pip
-      - run: python -m pip install -e ".[dev]"
+      - run: python -m pip install -e ".[dev,dashboard]"
       - run: python -m pytest -q
       - run: python -m retailpulse demo --output-dir output/ci
+      - run: python -m retailpulse demo --output-dir output/ci
+      - name: Check dashboard data and rules
+        run: python -c 'from dashboard import load_sample_report; from retailpulse.anomalies import detect_anomalies; assert not detect_anomalies(load_sample_report()).empty'
+      - uses: actions/upload-artifact@v4
+        with:
+          name: retailpulse-sample-reports
+          path: output/ci/*.csv
+          if-no-files-found: error
