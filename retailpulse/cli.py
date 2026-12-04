@@ -2,9 +2,12 @@
 
 import argparse
 from pathlib import Path
+from dataclasses import asdict
+import json
 
 from .ingest import ingest_csv
-from .report import write_report
+from .report import write_report, write_csv_atomic
+from .anomalies import detect_anomalies
 
 
 SAMPLE_CSV = Path(__file__).resolve().parent.parent / "data" / "sample_sales.csv"
@@ -29,6 +32,10 @@ def main(argv: list[str] | None = None) -> int:
     demo = command.add_parser("demo", help="Run the pipeline on synthetic sample data")
     demo.add_argument("--output-dir", type=Path, default=Path("output/demo"))
 
+    run = command.add_parser("run", help="Import data and generate KPIs and anomaly flags")
+    run.add_argument("--input", type=Path, required=True)
+    run.add_argument("--output-dir", type=Path, default=Path("output/run"))
+
     args = parser.parse_args(argv)
     if args.command == "ingest":
         stats = ingest_csv(args.input, args.db, args.rejects)
@@ -39,12 +46,17 @@ def main(argv: list[str] | None = None) -> int:
         summary = write_report(args.db, args.output)
         print(f"Report generated: {len(summary)} groups -> {args.output}")
     else:
+        source = SAMPLE_CSV if args.command == "demo" else args.input
         db = args.output_dir / "retailpulse.sqlite"
         rejected = args.output_dir / "rejected_rows.csv"
         output = args.output_dir / "monthly_kpis.csv"
-        stats = ingest_csv(SAMPLE_CSV, db, rejected)
+        stats = ingest_csv(source, db, rejected)
         summary = write_report(db, output)
-        print(f"Demo ingested: {stats.inserted} new, {stats.updated} updated, "
+        anomalies = detect_anomalies(summary)
+        write_csv_atomic(anomalies, args.output_dir / "anomalies.csv")
+        print(json.dumps({"ingestion": asdict(stats), "monthly_groups": len(summary),
+                          "anomaly_flags": len(anomalies)}))
+        print(f"Pipeline ingested: {stats.inserted} new, {stats.updated} updated, "
               f"{stats.unchanged} unchanged, {stats.rejected} rejected")
         print(f"Monthly report: {output}")
         print(summary.to_string(index=False))
