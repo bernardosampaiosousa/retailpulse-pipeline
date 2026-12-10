@@ -22,6 +22,13 @@ jobs:
       - run: python -m retailpulse demo --output-dir output/ci
       - name: Check dashboard data and rules
         run: python -c 'from dashboard import load_sample_report; from retailpulse.anomalies import detect_anomalies; assert not detect_anomalies(load_sample_report()).empty'
+      - name: Benchmark synthetic ingestion and reimport
+        run: python -m retailpulse.benchmark --rows 100000 --output output/benchmark.json
+      - uses: actions/upload-artifact@v4
+        with:
+          name: retailpulse-ingestion-benchmark
+          path: output/benchmark.json
+          if-no-files-found: error
       - uses: actions/upload-artifact@v4
         with:
           name: retailpulse-sample-reports
