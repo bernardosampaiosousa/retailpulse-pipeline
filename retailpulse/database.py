@@ -64,3 +64,47 @@ def save_transaction(connection: sqlite3.Connection, item: Transaction) -> str:
         (*values[1:], item.transaction_id),
     )
     return "updated"
+
+
+BATCH_SIZE = 500
+
+
+def save_batch(connection: sqlite3.Connection, items: list[Transaction]) -> dict[str, int]:
+    """Classify and persist one bounded batch of distinct, validated transactions."""
+    if not items:
+        return {"inserted": 0, "updated": 0, "unchanged": 0}
+    if len(items) > BATCH_SIZE:
+        raise ValueError("Transaction batch exceeds limit")
+    ids = [item.transaction_id for item in items]
+    if len(set(ids)) != len(ids):
+        raise ValueError("Batch contains duplicate transaction IDs")
+
+    placeholders = ", ".join("?" for _ in ids)
+    existing = {
+        row[0]: row for row in connection.execute(
+            "SELECT " + ", ".join(FIELDS)
+            + f" FROM transactions WHERE transaction_id IN ({placeholders})", ids
+        )
+    }
+    inserts = []
+    updates = []
+    unchanged = 0
+    for item in items:
+        values = astuple(item)
+        previous = existing.get(item.transaction_id)
+        if previous is None:
+            inserts.append(values)
+        elif previous == values:
+            unchanged += 1
+        else:
+            updates.append((*values[1:], item.transaction_id))
+
+    connection.executemany(
+        "INSERT INTO transactions (" + ", ".join(FIELDS) + ") VALUES ("
+        + ", ".join("?" for _ in FIELDS) + ")", inserts
+    )
+    connection.executemany(
+        "UPDATE transactions SET " + ", ".join(f"{key} = ?" for key in FIELDS[1:])
+        + " WHERE transaction_id = ?", updates
+    )
+    return {"inserted": len(inserts), "updated": len(updates), "unchanged": unchanged}

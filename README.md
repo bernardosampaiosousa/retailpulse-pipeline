@@ -85,7 +85,7 @@ python -m retailpulse ingest --input data/sample_sales.csv --db output/sales.sql
 python -m retailpulse report --db output/sales.sqlite --output output/monthly_kpis.csv
 ```
 
-I used Python's `Decimal` to parse prices and store them as integer cents. This avoids rounding errors while saving data. The ingestion uses a SQLite transaction, and an unexpected CSV format error rolls back the batch. The rejection report is written to a temporary file first, so a failed import doesn't overwrite the previous report.
+I used Python's `Decimal` to parse prices and store them as integer cents. This avoids rounding errors while saving data. The ingestion uses one SQLite writer transaction for the entire file, and an unexpected CSV format error rolls back every batch. Rows are validated in bounded groups of 500; the temporary disk-backed SQLite index detects duplicate IDs across groups. Existing records are fetched once per group and inserts/updates use executemany. The rejection report is written to a temporary file first, so a failed import doesn't overwrite the previous report.
 
 ## Repeatable runs and review flags
 
@@ -121,9 +121,19 @@ python -m pytest -q
 
 GitHub Actions runs the tests and regenerates the sample report.
 
+## Local ingestion benchmark
+
+```bash
+python -m retailpulse.benchmark --rows 100000 --output output/benchmark.json
+```
+
+This generates synthetic CSV rows in a fresh temporary directory, inserts them, reimports the same file, and verifies exact counts and report totals. It records elapsed seconds, rows/second and peak traced Python allocations for each phase. The memory measurement excludes SQLite's native allocations and OS caches; tracing itself affects elapsed time. Results are not production capacity estimates or a before/after speedup claim.
+
+CI runs the same benchmark and uploads its measured JSON report.
+
 ## What isn't covered
 
-Reporting now aggregates in SQLite before loading monthly groups into Pandas. Import still tracks transaction IDs in memory, so this is not an unbounded streaming system. It has no versioned schema migrations or production orchestration, and the scheduled workflow uses only synthetic sample data.
+Reporting aggregates in SQLite before loading monthly groups into Pandas. Import uses a bounded Python batch and a temporary SQLite duplicate index configured for file storage. SQLite still uses page caches, and a large import needs disk space for the temporary index, database and rollback journal. The full-file writer transaction can block other writers. This is not a distributed or unbounded streaming system. It has no versioned schema migrations or production orchestration, and the scheduled workflow uses only synthetic sample data.
 
 The sample dashboard uses committed output rather than live sales data. To refresh it, run the pipeline and update `examples/monthly_kpis.csv`.
 
