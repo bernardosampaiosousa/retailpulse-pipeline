@@ -29,7 +29,7 @@ def test_review_rules_and_month_gaps():
 
 def test_demo_matches_original_report_and_reimports(tmp_path, capsys):
     output = tmp_path / "demo"
-    args = ["run", "--input", str(ROOT / "data" / "sample_sales.csv"),
+    args = ["run", "--input", str(ROOT / "retailpulse" / "data" / "sample_sales.csv"),
             "--output-dir", str(output)]
     assert main(args) == 0
     first = json.loads(capsys.readouterr().out.splitlines()[0])

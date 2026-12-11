@@ -8,9 +8,10 @@ import json
 from .ingest import ingest_csv
 from .report import write_report, write_csv_atomic
 from .anomalies import detect_anomalies
+from .paths import require_distinct_paths
 
 
-SAMPLE_CSV = Path(__file__).resolve().parent.parent / "data" / "sample_sales.csv"
+SAMPLE_CSV = Path(__file__).resolve().parent / "data" / "sample_sales.csv"
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -50,10 +51,12 @@ def main(argv: list[str] | None = None) -> int:
         db = args.output_dir / "retailpulse.sqlite"
         rejected = args.output_dir / "rejected_rows.csv"
         output = args.output_dir / "monthly_kpis.csv"
+        anomaly_output = args.output_dir / "anomalies.csv"
+        require_distinct_paths(source, db, rejected, output, anomaly_output)
         stats = ingest_csv(source, db, rejected)
         summary = write_report(db, output)
         anomalies = detect_anomalies(summary)
-        write_csv_atomic(anomalies, args.output_dir / "anomalies.csv")
+        write_csv_atomic(anomalies, anomaly_output)
         print(json.dumps({"ingestion": asdict(stats), "monthly_groups": len(summary),
                           "anomaly_flags": len(anomalies)}))
         print(f"Pipeline ingested: {stats.inserted} new, {stats.updated} updated, "

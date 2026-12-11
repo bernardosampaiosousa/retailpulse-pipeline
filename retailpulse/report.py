@@ -7,6 +7,8 @@ from tempfile import NamedTemporaryFile
 
 import pandas as pd
 
+from .paths import require_distinct_paths
+
 
 REPORT_COLUMNS = [
     "month", "country", "gross_revenue_usd", "refunded_usd", "net_revenue_usd",
@@ -44,6 +46,7 @@ def monthly_kpis(connection: sqlite3.Connection) -> pd.DataFrame:
 
 def write_report(db_path: Path, output_path: Path) -> pd.DataFrame:
     """Exports those KPIs as CSV so they can be used without running Python."""
+    require_distinct_paths(db_path, output_path)
     if not db_path.is_file():
         raise FileNotFoundError(f"Database not found: {db_path}. Run ingest first.")
     with closing(sqlite3.connect(db_path)) as connection:
