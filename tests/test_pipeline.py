@@ -1,6 +1,7 @@
 """End-to-end local pipeline tests using disposable SQLite files."""
 
 import csv
+from pathlib import Path
 import sqlite3
 
 import pytest
