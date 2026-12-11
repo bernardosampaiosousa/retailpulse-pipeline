@@ -33,6 +33,8 @@ The demo writes four files to `output/demo/`:
 | `monthly_kpis.csv` | Revenue, refunds, orders, units, and average order value |
 | `anomalies.csv` | Explainable flags for monthly metrics requiring review |
 
+The demo dataset is bundled in the Python package, so the command also works after a normal wheel installation outside the source checkout.
+
 Run the demo twice. On the second run, the same transactions are reported as unchanged rather than inserted again.
 
 The original KPI and rejection examples are also checked into [`examples/`](examples/), so you can inspect the output without installing Python.
@@ -81,7 +83,7 @@ transaction_id,order_id,customer_id,ordered_at,country,category,quantity,unit_pr
 Run the two steps separately:
 
 ```bash
-python -m retailpulse ingest --input data/sample_sales.csv --db output/sales.sqlite --rejects output/rejected_rows.csv
+python -m retailpulse ingest --input retailpulse/data/sample_sales.csv --db output/sales.sqlite --rejects output/rejected_rows.csv
 python -m retailpulse report --db output/sales.sqlite --output output/monthly_kpis.csv
 ```
 
@@ -90,10 +92,10 @@ I used Python's `Decimal` to parse prices and store them as integer cents. This 
 ## Repeatable runs and review flags
 
 ```bash
-python -m retailpulse run --input data/sample_sales.csv --output-dir output/run
+python -m retailpulse run --input retailpulse/data/sample_sales.csv --output-dir output/run
 ```
 
-This command imports the file, writes the monthly report and creates `anomalies.csv`. It prints a JSON summary of import outcomes and flag counts. Reports are replaced individually only after their CSVs have been completely written; the database and multiple output files are not one atomic transaction. Use a dedicated output directory per dataset and avoid concurrent runs against the same directory. Repeated imports update matching transaction IDs; absent transactions are not deleted.
+This command imports the file, writes the monthly report and creates `anomalies.csv`. It prints a JSON summary of import outcomes and flag counts. Reports are replaced individually only after their CSVs have been completely written; the database and multiple output files are not one atomic transaction. Input, database and output paths must be distinct, including existing symlinks and hard links. Use a dedicated output directory per dataset and avoid concurrent runs or changing path links during execution. Repeated imports update matching transaction IDs; absent transactions are not deleted.
 
 Flags are deliberately simple and reproducible:
 

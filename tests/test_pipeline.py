@@ -6,13 +6,13 @@ import sqlite3
 
 import pytest
 
-from retailpulse.cli import main
+from retailpulse.cli import SAMPLE_CSV, main
 from retailpulse.database import database
 from retailpulse.ingest import ingest_csv
 from retailpulse.report import REPORT_COLUMNS, write_report
 
 
-SAMPLE = Path(__file__).resolve().parents[1] / "data" / "sample_sales.csv"
+SAMPLE = SAMPLE_CSV
 
 
 def count_rows(path: Path) -> int:

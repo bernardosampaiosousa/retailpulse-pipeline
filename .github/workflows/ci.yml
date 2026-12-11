@@ -20,6 +20,21 @@ jobs:
       - run: python -m pytest -q
       - run: python -m retailpulse demo --output-dir output/ci
       - run: python -m retailpulse demo --output-dir output/ci
+      - name: Build and test the installed wheel outside the checkout
+        run: |
+          python -m pip wheel --no-deps --wheel-dir dist .
+          workdir=$(mktemp -d)
+          python -m venv "$workdir/venv"
+          "$workdir/venv/bin/python" -m pip install dist/*.whl
+          cd "$workdir"
+          unset PYTHONPATH
+          "$workdir/venv/bin/retailpulse" demo --output-dir demo | tee first.log
+          grep -F '14 new' first.log
+          "$workdir/venv/bin/retailpulse" demo --output-dir demo | tee second.log
+          grep -F '14 unchanged' second.log
+          test -s demo/monthly_kpis.csv
+          test -s demo/rejected_rows.csv
+          test -s demo/anomalies.csv
       - name: Check dashboard data and rules
         run: python -c 'from dashboard import load_sample_report; from retailpulse.anomalies import detect_anomalies; assert not detect_anomalies(load_sample_report()).empty'
       - name: Benchmark synthetic ingestion and reimport

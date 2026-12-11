@@ -7,6 +7,7 @@ from tempfile import NamedTemporaryFile
 
 from .database import BATCH_SIZE, database, save_batch
 from .models import REQUIRED_COLUMNS, ValidationError, parse_transaction
+from .paths import require_distinct_paths
 
 
 @dataclass(frozen=True)
@@ -19,6 +20,7 @@ class IngestStats:
 
 def ingest_csv(source: Path, db_path: Path, rejected_path: Path) -> IngestStats:
     """Loads valid sales into SQLite and records why other rows were rejected."""
+    require_distinct_paths(source, db_path, rejected_path)
     rejected_path.parent.mkdir(parents=True, exist_ok=True)
     counts = {"inserted": 0, "updated": 0, "unchanged": 0, "rejected": 0}
 
